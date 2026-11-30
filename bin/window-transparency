@@ -1,0 +1,82 @@
+#!/bin/bash
+#
+# Per-window transparency control for Hyprland / Omarchy.
+#
+#   window-transparency toggle   # flip between normal and TRANSPARENT_OPACITY
+#   window-transparency more     # step more transparent
+#   window-transparency less     # step less transparent
+#   window-transparency reset    # back to fully normal
+#
+# Uses the "opacity" window prop (overrides window rules), so it also works on
+# Chrome/Chromium, Firefox, video apps, etc. State is tracked per window with a
+# "user-transparent" tag plus a small state file (Hyprland does not report a
+# window's current opacity).
+
+TRANSPARENT_OPACITY="0.75"   # opacity applied by "toggle"
+STEP="0.05"                  # step size for more/less
+MIN="0.30"                   # most transparent you can step to
+NORMAL_OPACITY_DEFAULT="0.985 0.96"
+NORMAL_OPACITY_BROWSER="1.0 0.985"
+
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/window-transparency"
+mkdir -p "$STATE_DIR"
+
+set_prop() {
+  local addr="$1" prop="$2" value="$3"
+  hyprctl dispatch \
+    "hl.dsp.window.set_prop({ window = \"address:$addr\", prop = \"$prop\", value = \"$value\" })" \
+    >/dev/null 2>&1 ||
+    hyprctl setprop "address:$addr" "$prop" "$value" >/dev/null 2>&1
+}
+
+tag() { # +name or -name
+  hyprctl dispatch "hl.dsp.window.tag({ window = \"address:$1\", tag = \"$2\" })" >/dev/null 2>&1
+}
+
+win=$(hyprctl activewindow -j)
+addr=$(jq -r '.address' <<<"$win")
+[ -z "$addr" ] || [ "$addr" = "null" ] && exit 0
+tags=$(jq -r '.tags[]?' <<<"$win")
+state_file="$STATE_DIR/$addr"
+
+is_browser() { grep -qE 'browser' <<<"$tags"; }
+normal_opacity() { if is_browser; then echo "$NORMAL_OPACITY_BROWSER"; else echo "$NORMAL_OPACITY_DEFAULT"; fi; }
+
+apply() { # single opacity value 0..1
+  local v="$1"
+  set_prop "$addr" opaque unset
+  set_prop "$addr" opacity "$v $v"
+  tag "$addr" "+user-transparent"
+  echo "$v" >"$state_file"
+}
+
+restore() {
+  set_prop "$addr" opacity "$(normal_opacity)"
+  tag "$addr" "-user-transparent"
+  rm -f "$state_file"
+}
+
+current() {
+  if [ -f "$state_file" ]; then cat "$state_file"; else echo "1.0"; fi
+}
+
+case "${1:-toggle}" in
+  toggle)
+    if grep -qx "user-transparent" <<<"$tags"; then restore; else apply "$TRANSPARENT_OPACITY"; fi
+    ;;
+  more)
+    v=$(awk -v c="$(current)" -v s="$STEP" -v m="$MIN" 'BEGIN{v=c-s; if(v<m)v=m; printf "%.2f", v}')
+    apply "$v"
+    ;;
+  less)
+    v=$(awk -v c="$(current)" -v s="$STEP" 'BEGIN{v=c+s; if(v>1)v=1; printf "%.2f", v}')
+    if awk -v v="$v" 'BEGIN{exit !(v>=0.99)}'; then restore; else apply "$v"; fi
+    ;;
+  reset)
+    restore
+    ;;
+  *)
+    echo "usage: window-transparency {toggle|more|less|reset}" >&2
+    exit 1
+    ;;
+esac
