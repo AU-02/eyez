@@ -12,7 +12,7 @@ Works on Chrome, Firefox and video apps too.
 ![bspwm](https://img.shields.io/badge/bspwm-333333?style=flat-square&logo=x.org&logoColor=white)
 ![Bash](https://img.shields.io/badge/Bash-4EAA25?style=flat-square&logo=gnubash&logoColor=white)
 
-[Quick start](#quick-start) · [Controls](#controls) · [Customize](#customize) · [Troubleshooting](TROUBLESHOOTING.md)
+[Why](#why) · [Quick start](#quick-start) · [Controls](#controls) · [Customize](#customize) · [Troubleshooting](TROUBLESHOOTING.md)
 
 ![eyez demo: a Chromium window fading to transparent and back](https://github.com/user-attachments/assets/1bc55426-958a-4373-90af-3a12f45cad74)
 
@@ -27,6 +27,25 @@ Works on Chrome, Firefox and video apps too.
 - **Works everywhere:** on Omarchy it overrides window rules, so browsers and video players obey too.
 - **Per window:** each window keeps its own setting.
 - **Auto-detect:** one installer for Hyprland and bspwm. Uninstall in one command.
+
+<a name="why"></a>
+
+## <3&nbsp; Why I built this
+
+Stark, solid window backgrounds gave me eye strain, and I found text much easier
+to read once I lowered my terminal opacity. It helped me concentrate too. I only
+use tiling window managers, so nothing hides behind my windows. It's not about
+peeking at other apps. It just helps me see :)
+
+I spend long hours coding with Chrome and VS Code side by side. Omarchy's
+built-in transparency was nice, but it didn't apply to either of them. I wanted
+that same comfort everywhere: VS Code, browsers and video apps, without manually
+editing window rules every time.
+
+So I made eyez: one key that works on every window, with arrow keys to dial in
+exactly how much. Everyone's eyes are different, so pick whatever opacity feels
+right for you, then snap back to the normal view in one keypress when the work
+gets more engaging :)
 
 ## :O&nbsp; Screenshots
 
