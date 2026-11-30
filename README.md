@@ -160,7 +160,8 @@ eyez/
 ├── bspwm/eyez.sxhkdrc        # sxhkd keybindings for bspwm
 ├── install.sh                # detects the setup, install / uninstall
 ├── CONTROLS.md               # full key and command reference
-└── TROUBLESHOOTING.md        # fixes when something breaks
+├── TROUBLESHOOTING.md        # fixes when something breaks
+└── LICENSE                   # MIT
 ```
 
 ## :'(&nbsp; Uninstall
@@ -179,3 +180,7 @@ and the default `SUPER+BACKSPACE` toggle comes back.
 ## x_x&nbsp; Troubleshooting
 
 Something not working? See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+## (c)&nbsp; License
+
+[MIT](LICENSE). Use it, change it, share it :)

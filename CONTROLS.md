@@ -55,8 +55,10 @@ visible.
 
 "Normal" depends on the setup:
 
-- **Hyprland:** Omarchy's default, `0.985 0.96` (active/inactive) for most
-  windows and `1.0 0.985` for windows tagged as browsers.
+- **Hyprland:** the exact opacity the window had before eyez touched it,
+  including any custom window rules. eyez saves it when you first make a
+  window transparent. If that saved value is lost, eyez falls back to
+  `0.985 0.96` (active/inactive), or `1.0 0.985` for browsers.
 - **bspwm:** eyez removes its opacity setting, so the window goes back to
   whatever your compositor normally shows.
 

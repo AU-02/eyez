@@ -21,6 +21,7 @@ BIN_DST="$HOME/.local/bin/window-transparency"
 LUA_DST="$HOME/.config/hypr/eyez.lua"
 BINDINGS="$HOME/.config/hypr/bindings.lua"
 REQUIRE_LINE='require("hypr.eyez")'
+HYPR_MARK_LINE='-- eyez: window transparency (SUPER+BACKSPACE). See ~/Projects/eyez.'
 
 # bspwm
 SXHKD_DST="$HOME/.config/sxhkd/eyez.sxhkdrc"
@@ -45,6 +46,21 @@ link() { # src dst
   fi
   ln -sfn "$src" "$dst"
   echo "linked $dst -> $src"
+}
+
+is_omarchy() { # hypr/eyez.lua uses Omarchy's Lua helpers (o.bind)
+  [ -d /usr/share/omarchy ] || [ -d "$HOME/.local/share/omarchy" ]
+}
+
+# Removes exact lines from a file. Writes through "cat >" so a symlinked
+# config (common in dotfiles setups) stays a symlink, and the file keeps its
+# permissions. "sed -i" would replace the link with a plain file.
+remove_lines() { # file line...
+  local file="$1" kept args=()
+  shift
+  for l in "$@"; do args+=(-e "$l"); done
+  kept=$(grep -vxF "${args[@]}" "$file" || true)
+  printf '%s\n' "$kept" | cat >"$file"
 }
 
 detect_setup() {
@@ -73,7 +89,7 @@ hyprland_install() {
   need hyprctl jq awk
   link "$REPO/hypr/eyez.lua" "$LUA_DST"
   if ! grep -qxF "$REQUIRE_LINE" "$BINDINGS" 2>/dev/null; then
-    printf '\n-- eyez: window transparency (SUPER+BACKSPACE). See ~/Projects/eyez.\n%s\n' "$REQUIRE_LINE" >>"$BINDINGS"
+    printf '\n%s\n%s\n' "$HYPR_MARK_LINE" "$REQUIRE_LINE" >>"$BINDINGS"
     echo "added $REQUIRE_LINE to $BINDINGS"
   fi
 }
@@ -81,7 +97,7 @@ hyprland_install() {
 hyprland_uninstall() {
   [ -L "$LUA_DST" ] && rm "$LUA_DST" && echo "removed $LUA_DST"
   if [ -f "$BINDINGS" ]; then
-    sed -i '/^-- eyez: window transparency/d; /^require("hypr\.eyez")$/d' "$BINDINGS"
+    remove_lines "$BINDINGS" "$HYPR_MARK_LINE" "$REQUIRE_LINE"
     echo "removed require line from $BINDINGS"
   fi
 }
@@ -120,10 +136,7 @@ bspwm_uninstall() {
   [ -L "$SXHKD_DST" ] && rm "$SXHKD_DST" && echo "removed $SXHKD_DST"
   if [ -f "$BSPWMRC" ]; then
     # Remove only the exact lines eyez wrote; leave the user's own lines alone.
-    # "cat >" keeps the file's inode and its executable bit.
-    local kept
-    kept=$(grep -vxF -e "$BSPWM_MARK_LINE" -e "$BSPWM_LINE" -e "$BSPWM_LINE_OLD" "$BSPWMRC" || true)
-    printf '%s\n' "$kept" | cat >"$BSPWMRC"
+    remove_lines "$BSPWMRC" "$BSPWM_MARK_LINE" "$BSPWM_LINE" "$BSPWM_LINE_OLD"
     echo "removed eyez lines from $BSPWMRC"
   fi
 }
@@ -153,6 +166,11 @@ echo "setup: $setup"
 
 case "${1:-install}" in
   install)
+    if [ "$setup" = hyprland ] && ! is_omarchy; then
+      echo "eyez supports Hyprland only on Omarchy, and no Omarchy install was found." >&2
+      echo "Plain Hyprland is not supported yet. Nothing was changed." >&2
+      exit 1
+    fi
     link "$REPO/bin/window-transparency" "$BIN_DST"
     "${setup}_install"
     "${setup}_reload"

@@ -9,9 +9,9 @@
 #
 # Backends:
 #   hyprland  Uses the "opacity" window prop (overrides window rules), so it also
-#             works on Chrome/Chromium, Firefox, video apps, etc. State is tracked
-#             per window with a "user-transparent" tag plus a small state file
-#             (Hyprland does not report a window's current opacity).
+#             works on Chrome/Chromium, Firefox, video apps, etc. Each window is
+#             tagged "user-transparent", and a small state file remembers its
+#             original opacity so reset puts back exactly what it had before.
 #   x11       bspwm or any other X11 window manager. Sets _NET_WM_WINDOW_OPACITY
 #             with xprop. A compositor that honours it (picom) must be running.
 #             The property itself holds the state, so no state file is needed.
@@ -21,17 +21,24 @@
 TRANSPARENT_OPACITY="0.75"   # opacity applied by "toggle"
 STEP="0.05"                  # step size for more/less
 MIN="0.30"                   # most transparent you can step to
-NORMAL_OPACITY_DEFAULT="0.985 0.96"   # Hyprland only: Omarchy's normal opacity
-NORMAL_OPACITY_BROWSER="1.0 0.985"    # Hyprland only: Omarchy's browser opacity
+# Hyprland only: used on reset when a window's original opacity is unknown
+# (for example after its state file was deleted).
+NORMAL_OPACITY_DEFAULT="0.985 0.96"
+NORMAL_OPACITY_BROWSER="1.0 0.985"
+
+is_num() { [[ $1 =~ ^[0-9]+(\.[0-9]+)?$ ]]; }
 
 # ---------------------------------------------------------------- hyprland ---
 
-hypr_set_prop() {
-  local addr="$1" prop="$2" value="$3"
-  hyprctl dispatch \
-    "hl.dsp.window.set_prop({ window = \"address:$addr\", prop = \"$prop\", value = \"$value\" })" \
-    >/dev/null 2>&1 ||
-    hyprctl setprop "address:$addr" "$prop" "$value" >/dev/null 2>&1
+hypr_set_prop() { # addr prop value; fails if Hyprland rejects the change
+  local out
+  out=$(hyprctl dispatch \
+    "hl.dsp.window.set_prop({ window = \"address:$1\", prop = \"$2\", value = \"$3\" })" 2>&1)
+  [ "$out" = ok ]
+}
+
+hypr_get_prop() { # addr prop
+  hyprctl getprop "address:$1" "$2" 2>/dev/null
 }
 
 hypr_tag() { # addr +name|-name
@@ -48,29 +55,58 @@ hypr_init() {
   WIN=$(jq -r '.address' <<<"$win")
   [ -z "$WIN" ] || [ "$WIN" = "null" ] && exit 0
   TAGS=$(jq -r '.tags[]?' <<<"$win")
+  # State file: "<current> <orig active> <orig inactive> <orig opaque>".
+  # Older versions wrote only "<current>".
   STATE_FILE="$STATE_DIR/$WIN"
 }
 
-hypr_normal_opacity() {
+hypr_normal_opacity() { # fallback when the original values are unknown
   if grep -qE 'browser' <<<"$TAGS"; then echo "$NORMAL_OPACITY_BROWSER"; else echo "$NORMAL_OPACITY_DEFAULT"; fi
 }
 
 hypr_is_transparent() { grep -qx "user-transparent" <<<"$TAGS"; }
 
 hypr_current() {
-  if [ -f "$STATE_FILE" ]; then cat "$STATE_FILE"; else echo "1.0"; fi
+  local cur=""
+  if hypr_is_transparent && [ -f "$STATE_FILE" ]; then read -r cur _ <"$STATE_FILE"; fi
+  echo "${cur:-1.0}"
+}
+
+hypr_original() { # prints "<active> <inactive> <opaque>"
+  local cur a="" i="" o=""
+  if hypr_is_transparent; then
+    # Already changed by eyez: the window's props are ours, use the saved ones.
+    [ -f "$STATE_FILE" ] && read -r cur a i o <"$STATE_FILE"
+  else
+    # Untouched window: remember exactly how it looks now, own rules included.
+    a=$(hypr_get_prop "$WIN" opacity)
+    i=$(hypr_get_prop "$WIN" opacity_inactive)
+    o=$(hypr_get_prop "$WIN" opaque)
+  fi
+  is_num "$a" && is_num "$i" || read -r a i <<<"$(hypr_normal_opacity)"
+  case "$o" in true | false) ;; *) o=false ;; esac
+  echo "$a $i $o"
 }
 
 hypr_apply() { # single opacity value 0..1
-  local v="$1"
-  hypr_set_prop "$WIN" opaque unset
-  hypr_set_prop "$WIN" opacity "$v $v"
+  local v="$1" orig
+  orig=$(hypr_original)
+  if ! { hypr_set_prop "$WIN" opaque false &&
+    hypr_set_prop "$WIN" opacity "$v" &&
+    hypr_set_prop "$WIN" opacity_inactive "$v"; }; then
+    echo "window-transparency: Hyprland rejected the opacity change" >&2
+    exit 1
+  fi
   hypr_tag "$WIN" "+user-transparent"
-  echo "$v" >"$STATE_FILE"
+  echo "$v $orig" >"$STATE_FILE"
 }
 
 hypr_restore() {
-  hypr_set_prop "$WIN" opacity "$(hypr_normal_opacity)"
+  local a i o
+  read -r a i o <<<"$(hypr_original)"
+  hypr_set_prop "$WIN" opacity "$a"
+  hypr_set_prop "$WIN" opacity_inactive "$i"
+  hypr_set_prop "$WIN" opaque "$o"
   hypr_tag "$WIN" "-user-transparent"
   rm -f "$STATE_FILE"
 }
@@ -149,10 +185,12 @@ case "${1:-toggle}" in
     "${p}_apply" "$v"
     ;;
   less)
+    "${p}_is_transparent" || exit 0
     v=$(awk -v c="$("${p}_current")" -v s="$STEP" 'BEGIN{v=c+s; if(v>1)v=1; printf "%.2f", v}')
     if awk -v v="$v" 'BEGIN{exit !(v>=0.99)}'; then "${p}_restore"; else "${p}_apply" "$v"; fi
     ;;
   reset)
+    "${p}_is_transparent" || exit 0
     "${p}_restore"
     ;;
   *)

@@ -105,8 +105,10 @@ Focus that window and run:
 window-transparency reset
 ```
 
-Per-window state lives in `$XDG_RUNTIME_DIR/window-transparency/`. It is
-cleared on logout, and it is safe to delete:
+Per-window state lives in `$XDG_RUNTIME_DIR/window-transparency/`. It holds
+each window's current and original opacity, and it is cleared on logout.
+Deleting it is safe, but windows that are transparent at that moment will then
+reset to Omarchy's default opacity instead of their own:
 
 ```bash
 rm -rf "$XDG_RUNTIME_DIR/window-transparency"
@@ -207,19 +209,3 @@ hyprctl reload && hyprctl configerrors
 
 This removes both links and the `require` line, then reloads Hyprland.
 Omarchy's own Super+Backspace toggle comes back. The `~/Projects/eyez` folder is kept.
-
-## Backups made when eyez was set up
-
-- `~/.config/hypr/bindings.lua.bak.1796039638` (2026-11-30): `bindings.lua` just before eyez was split out
-- `~/.local/bin/window-transparency.pre-eyez`: the original script
-
-`bindings.lua.bak.1788839168` (2026-09-08) is older and unrelated to eyez.
-
-To restore the original setup entirely:
-
-```bash
-~/Projects/eyez/install.sh uninstall
-cp ~/.config/hypr/bindings.lua.bak.1796039638 ~/.config/hypr/bindings.lua
-cp ~/.local/bin/window-transparency.pre-eyez ~/.local/bin/window-transparency
-hyprctl reload
-```
