@@ -26,7 +26,15 @@ REQUIRE_LINE='require("hypr.eyez")'
 SXHKD_DST="$HOME/.config/sxhkd/eyez.sxhkdrc"
 BSPWMRC="$HOME/.config/bspwm/bspwmrc"
 BSPWM_MARK='# eyez: window transparency'
-BSPWM_LINE='pgrep -f "sxhkd -c .*eyez.sxhkdrc" >/dev/null || sxhkd -c "$HOME/.config/sxhkd/eyez.sxhkdrc" &'
+BSPWM_MARK_LINE="$BSPWM_MARK (super+BackSpace). See ~/Projects/eyez."
+BSPWM_LINE='pgrep -u "$(id -u)" -xf "sxhkd -c $HOME/.config/sxhkd/eyez.sxhkdrc" >/dev/null || sxhkd -c "$HOME/.config/sxhkd/eyez.sxhkdrc" &'
+# Launcher line written by older versions; uninstall still removes it.
+BSPWM_LINE_OLD='pgrep -f "sxhkd -c .*eyez.sxhkdrc" >/dev/null || sxhkd -c "$HOME/.config/sxhkd/eyez.sxhkdrc" &'
+
+# Matches only the sxhkd that eyez started: this user, this exact command line.
+SXHKD_PAT="^(.*/)?sxhkd -c $(printf '%s' "$SXHKD_DST" | sed 's/[^[:alnum:]/_-]/\\&/g')\$"
+eyez_pgrep() { pgrep -u "$(id -u)" -f "$SXHKD_PAT" "$@"; }
+eyez_pkill() { pkill -u "$(id -u)" -f "$SXHKD_PAT" "$@"; }
 
 link() { # src dst
   local src="$1" dst="$2"
@@ -102,24 +110,28 @@ bspwm_install() {
     echo "warning: $BSPWMRC not found; start eyez yourself with:" >&2
     echo "  $BSPWM_LINE" >&2
   elif ! grep -qF "$BSPWM_MARK" "$BSPWMRC"; then
-    printf '\n%s (super+BackSpace). See ~/Projects/eyez.\n%s\n' "$BSPWM_MARK" "$BSPWM_LINE" >>"$BSPWMRC"
+    printf '\n%s\n%s\n' "$BSPWM_MARK_LINE" "$BSPWM_LINE" >>"$BSPWMRC"
     echo "added eyez sxhkd launcher to $BSPWMRC"
   fi
 }
 
 bspwm_uninstall() {
-  pkill -f "sxhkd -c .*eyez.sxhkdrc" 2>/dev/null && echo "stopped eyez sxhkd" || true
+  eyez_pkill 2>/dev/null && echo "stopped eyez sxhkd" || true
   [ -L "$SXHKD_DST" ] && rm "$SXHKD_DST" && echo "removed $SXHKD_DST"
   if [ -f "$BSPWMRC" ]; then
-    sed -i "/^# eyez: window transparency/d; /eyez\.sxhkdrc/d" "$BSPWMRC"
+    # Remove only the exact lines eyez wrote; leave the user's own lines alone.
+    # "cat >" keeps the file's inode and its executable bit.
+    local kept
+    kept=$(grep -vxF -e "$BSPWM_MARK_LINE" -e "$BSPWM_LINE" -e "$BSPWM_LINE_OLD" "$BSPWMRC" || true)
+    printf '%s\n' "$kept" | cat >"$BSPWMRC"
     echo "removed eyez lines from $BSPWMRC"
   fi
 }
 
 bspwm_reload() {
   [ -n "${DISPLAY:-}" ] && command -v sxhkd >/dev/null || return 0
-  if pgrep -f "sxhkd -c .*eyez.sxhkdrc" >/dev/null; then
-    pkill -USR1 -f "sxhkd -c .*eyez.sxhkdrc"
+  if eyez_pgrep >/dev/null; then
+    eyez_pkill -USR1
     echo "eyez sxhkd reloaded"
   else
     (sxhkd -c "$SXHKD_DST" >/dev/null 2>&1 &)

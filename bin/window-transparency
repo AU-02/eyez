@@ -39,8 +39,10 @@ hypr_tag() { # addr +name|-name
 }
 
 hypr_init() {
-  STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/window-transparency"
-  mkdir -p "$STATE_DIR"
+  # Private per-user folder. Never fall back to a shared folder such as /tmp:
+  # another user could plant symlinks there and make us overwrite their target.
+  STATE_DIR="${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}}/window-transparency"
+  mkdir -p -m 700 "$STATE_DIR" && chmod 700 "$STATE_DIR"
   local win
   win=$(hyprctl activewindow -j)
   WIN=$(jq -r '.address' <<<"$win")
