@@ -14,6 +14,8 @@ Works on Chrome, Firefox and video apps too.
 
 [Quick start](#quick-start) · [Controls](#controls) · [Customize](#customize) · [Troubleshooting](TROUBLESHOOTING.md)
 
+![eyez demo: a Chromium window fading to transparent and back](https://github.com/user-attachments/assets/1bc55426-958a-4373-90af-3a12f45cad74)
+
 </div>
 
 ---
@@ -25,6 +27,12 @@ Works on Chrome, Firefox and video apps too.
 - **Works everywhere:** on Omarchy it overrides window rules, so browsers and video players obey too.
 - **Per window:** each window keeps its own setting.
 - **Auto-detect:** one installer for Hyprland and bspwm. Uninstall in one command.
+
+## :O&nbsp; Screenshots
+
+| Normal | Toggled (`0.75`) | Most transparent (`0.30`) |
+|:------:|:----------------:|:-------------------------:|
+| ![Normal window](https://github.com/user-attachments/assets/b2abec1f-5721-4ae9-b7fd-ef2b621e869b) | ![Window at 0.75 opacity](https://github.com/user-attachments/assets/695e1d73-a9c4-42c9-a639-5bff0e201d8a) | ![Window at 0.30 opacity](https://github.com/user-attachments/assets/814de194-c000-47b4-8122-a13ab3896b85) |
 
 ## [o_o]&nbsp; Supported setups
 
