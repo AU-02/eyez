@@ -15,12 +15,15 @@ default `SUPER+BACKSPACE` toggle and also works on Chrome, Firefox and video app
 | `SUPER+BACKSPACE` | toggle again |
 | `ESC` / `ENTER` / `BACKSPACE` | leave adjust mode |
 
+Full details, opacity values and CLI usage: [CONTROLS.md](CONTROLS.md).
+
 ## Layout
 
 - `bin/window-transparency` — the script (`toggle | more | less | reset`).
   Tune `TRANSPARENT_OPACITY`, `STEP` and `MIN` at the top.
 - `hypr/eyez.lua` — Hyprland binding and `transparency` submap.
 - `install.sh` — symlinks both into place.
+- `CONTROLS.md` — full key and command reference.
 - `TROUBLESHOOTING.md` — relinking and fixes when something breaks.
 
 ## Install
