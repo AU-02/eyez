@@ -1,0 +1,21 @@
+# eyez: window transparency for bspwm (or any X11 WM using sxhkd).
+# Part of ~/Projects/eyez. Tune opacity/step in ~/Projects/eyez/bin/window-transparency.
+# Needs a compositor that honours _NET_WM_WINDOW_OPACITY, such as picom.
+#
+# Runs as its own sxhkd instance, started from bspwmrc by install.sh.
+# After editing, reload it with:  pkill -USR1 -f eyez.sxhkdrc
+#
+# super + BackSpace          toggle transparency
+# super + shift + BackSpace  enter adjust mode, then:
+#   Left  = less transparent     Right = more transparent
+#   0     = reset to normal      BackSpace = toggle
+#   Escape = leave adjust mode
+#
+# Adjust mode uses a separate key because sxhkd cannot reliably run a command
+# on a chord that also starts a chain.
+
+super + BackSpace
+	window-transparency toggle
+
+super + shift + BackSpace : {Left,Right,0,BackSpace}
+	window-transparency {less,more,reset,toggle}

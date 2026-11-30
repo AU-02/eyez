@@ -133,6 +133,62 @@ Updates do not touch `~/.config/hypr/` or `~/.local/bin/`, so eyez should surviv
 If the binding stops working, run `~/Projects/eyez/install.sh`. If Omarchy changes
 its Hyprland Lua API, check `hyprctl configerrors` for the line that broke.
 
+## bspwm
+
+On bspwm, eyez uses one symlink, one line in `bspwmrc`, and its own sxhkd process:
+
+| Link / line | Points to |
+|-------------|-----------|
+| `~/.local/bin/window-transparency` | `~/Projects/eyez/bin/window-transparency` |
+| `~/.config/sxhkd/eyez.sxhkdrc` | `~/Projects/eyez/bspwm/eyez.sxhkdrc` |
+| `# eyez: window transparency` line in `~/.config/bspwm/bspwmrc` | starts `sxhkd -c ~/.config/sxhkd/eyez.sxhkdrc` |
+
+Relink everything with `~/Projects/eyez/install.sh` (add `EYEZ_SETUP=bspwm`
+in front if detection picks the wrong setup).
+
+### Check the current state
+
+```bash
+ls -l ~/.local/bin/window-transparency ~/.config/sxhkd/eyez.sxhkdrc
+grep -n eyez ~/.config/bspwm/bspwmrc
+pgrep -af eyez.sxhkdrc          # should show one sxhkd process
+pgrep -x picom                  # compositor must be running
+```
+
+### Keys do nothing
+
+1. Check that the eyez sxhkd is running: `pgrep -af eyez.sxhkdrc`. If not,
+   run `~/Projects/eyez/install.sh`. It starts sxhkd for you.
+2. Another sxhkd binding may already use `super + BackSpace`. Two sxhkd
+   processes cannot grab the same key. Remove or change one of the bindings.
+
+### Keys work but the window does not change
+
+The compositor is missing or ignores the opacity setting.
+
+- Start `picom`, and add it to `bspwmrc` so it starts with bspwm.
+- An `opacity-rule` in `picom.conf` can override eyez for matching windows.
+  Remove or narrow the rule.
+- Check that eyez set the value: `xprop _NET_WM_WINDOW_OPACITY`, then click the window.
+
+### Edited `bspwm/eyez.sxhkdrc` but nothing changed
+
+```bash
+pkill -USR1 -f eyez.sxhkdrc
+```
+
+### Stuck in adjust mode
+
+Press `ESC`.
+
+### Remove eyez from bspwm
+
+```bash
+~/Projects/eyez/install.sh uninstall
+```
+
+This stops the eyez sxhkd, removes both links and the `bspwmrc` lines.
+
 ## Manual relink (if install.sh will not run)
 
 ```bash

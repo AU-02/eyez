@@ -1,27 +1,32 @@
 #!/bin/bash
 #
-# Per-window transparency control for Hyprland / Omarchy.
+# Per-window transparency control for Hyprland (Omarchy) and bspwm / X11.
 #
 #   window-transparency toggle   # flip between normal and TRANSPARENT_OPACITY
 #   window-transparency more     # step more transparent
 #   window-transparency less     # step less transparent
 #   window-transparency reset    # back to fully normal
 #
-# Uses the "opacity" window prop (overrides window rules), so it also works on
-# Chrome/Chromium, Firefox, video apps, etc. State is tracked per window with a
-# "user-transparent" tag plus a small state file (Hyprland does not report a
-# window's current opacity).
+# Backends:
+#   hyprland  Uses the "opacity" window prop (overrides window rules), so it also
+#             works on Chrome/Chromium, Firefox, video apps, etc. State is tracked
+#             per window with a "user-transparent" tag plus a small state file
+#             (Hyprland does not report a window's current opacity).
+#   x11       bspwm or any other X11 window manager. Sets _NET_WM_WINDOW_OPACITY
+#             with xprop. A compositor that honours it (picom) must be running.
+#             The property itself holds the state, so no state file is needed.
+#
+# The backend is picked automatically. Force one with EYEZ_BACKEND=hyprland|x11.
 
 TRANSPARENT_OPACITY="0.75"   # opacity applied by "toggle"
 STEP="0.05"                  # step size for more/less
 MIN="0.30"                   # most transparent you can step to
-NORMAL_OPACITY_DEFAULT="0.985 0.96"
-NORMAL_OPACITY_BROWSER="1.0 0.985"
+NORMAL_OPACITY_DEFAULT="0.985 0.96"   # Hyprland only: Omarchy's normal opacity
+NORMAL_OPACITY_BROWSER="1.0 0.985"    # Hyprland only: Omarchy's browser opacity
 
-STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/window-transparency"
-mkdir -p "$STATE_DIR"
+# ---------------------------------------------------------------- hyprland ---
 
-set_prop() {
+hypr_set_prop() {
   local addr="$1" prop="$2" value="$3"
   hyprctl dispatch \
     "hl.dsp.window.set_prop({ window = \"address:$addr\", prop = \"$prop\", value = \"$value\" })" \
@@ -29,51 +34,124 @@ set_prop() {
     hyprctl setprop "address:$addr" "$prop" "$value" >/dev/null 2>&1
 }
 
-tag() { # +name or -name
+hypr_tag() { # addr +name|-name
   hyprctl dispatch "hl.dsp.window.tag({ window = \"address:$1\", tag = \"$2\" })" >/dev/null 2>&1
 }
 
-win=$(hyprctl activewindow -j)
-addr=$(jq -r '.address' <<<"$win")
-[ -z "$addr" ] || [ "$addr" = "null" ] && exit 0
-tags=$(jq -r '.tags[]?' <<<"$win")
-state_file="$STATE_DIR/$addr"
+hypr_init() {
+  STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/window-transparency"
+  mkdir -p "$STATE_DIR"
+  local win
+  win=$(hyprctl activewindow -j)
+  WIN=$(jq -r '.address' <<<"$win")
+  [ -z "$WIN" ] || [ "$WIN" = "null" ] && exit 0
+  TAGS=$(jq -r '.tags[]?' <<<"$win")
+  STATE_FILE="$STATE_DIR/$WIN"
+}
 
-is_browser() { grep -qE 'browser' <<<"$tags"; }
-normal_opacity() { if is_browser; then echo "$NORMAL_OPACITY_BROWSER"; else echo "$NORMAL_OPACITY_DEFAULT"; fi; }
+hypr_normal_opacity() {
+  if grep -qE 'browser' <<<"$TAGS"; then echo "$NORMAL_OPACITY_BROWSER"; else echo "$NORMAL_OPACITY_DEFAULT"; fi
+}
 
-apply() { # single opacity value 0..1
+hypr_is_transparent() { grep -qx "user-transparent" <<<"$TAGS"; }
+
+hypr_current() {
+  if [ -f "$STATE_FILE" ]; then cat "$STATE_FILE"; else echo "1.0"; fi
+}
+
+hypr_apply() { # single opacity value 0..1
   local v="$1"
-  set_prop "$addr" opaque unset
-  set_prop "$addr" opacity "$v $v"
-  tag "$addr" "+user-transparent"
-  echo "$v" >"$state_file"
+  hypr_set_prop "$WIN" opaque unset
+  hypr_set_prop "$WIN" opacity "$v $v"
+  hypr_tag "$WIN" "+user-transparent"
+  echo "$v" >"$STATE_FILE"
 }
 
-restore() {
-  set_prop "$addr" opacity "$(normal_opacity)"
-  tag "$addr" "-user-transparent"
-  rm -f "$state_file"
+hypr_restore() {
+  hypr_set_prop "$WIN" opacity "$(hypr_normal_opacity)"
+  hypr_tag "$WIN" "-user-transparent"
+  rm -f "$STATE_FILE"
 }
 
-current() {
-  if [ -f "$state_file" ]; then cat "$state_file"; else echo "1.0"; fi
+# --------------------------------------------------------------------- x11 ---
+
+X11_PROP="_NET_WM_WINDOW_OPACITY"
+X11_MAX=4294967295 # 0xffffffff = fully opaque
+
+x11_init() {
+  if command -v bspc >/dev/null; then
+    WIN=$(bspc query -N -n focused 2>/dev/null)
+  else
+    WIN=$(xprop -root _NET_ACTIVE_WINDOW 2>/dev/null | awk '{print $NF}')
+  fi
+  [ -z "$WIN" ] || [ "$WIN" = "0x0" ] && exit 0
 }
+
+x11_raw() { # prints the raw property value, or nothing if unset
+  xprop -id "$WIN" "$X11_PROP" 2>/dev/null | awk -F' = ' '/=/{print $2}'
+}
+
+x11_is_transparent() { [ -n "$(x11_raw)" ]; }
+
+x11_current() {
+  local raw
+  raw=$(x11_raw)
+  if [ -n "$raw" ]; then
+    awk -v r="$raw" -v m="$X11_MAX" 'BEGIN{printf "%.2f", r/m}'
+  else
+    echo "1.0"
+  fi
+}
+
+x11_apply() { # single opacity value 0..1
+  local raw
+  raw=$(awk -v v="$1" -v m="$X11_MAX" 'BEGIN{printf "%.0f", v*m}')
+  xprop -id "$WIN" -f "$X11_PROP" 32c -set "$X11_PROP" "$raw"
+}
+
+x11_restore() {
+  xprop -id "$WIN" -remove "$X11_PROP" 2>/dev/null
+}
+
+# ------------------------------------------------------------------ choose ---
+
+backend="${EYEZ_BACKEND:-}"
+if [ -z "$backend" ]; then
+  if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    backend=hyprland
+  elif [ -n "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+    backend=x11
+  else
+    echo "window-transparency: no supported session (need Hyprland or X11)" >&2
+    exit 1
+  fi
+fi
+
+case "$backend" in
+  hyprland) p=hypr ;;
+  x11) p=x11 ;;
+  *)
+    echo "window-transparency: unknown EYEZ_BACKEND '$backend' (use hyprland or x11)" >&2
+    exit 1
+    ;;
+esac
+
+"${p}_init"
 
 case "${1:-toggle}" in
   toggle)
-    if grep -qx "user-transparent" <<<"$tags"; then restore; else apply "$TRANSPARENT_OPACITY"; fi
+    if "${p}_is_transparent"; then "${p}_restore"; else "${p}_apply" "$TRANSPARENT_OPACITY"; fi
     ;;
   more)
-    v=$(awk -v c="$(current)" -v s="$STEP" -v m="$MIN" 'BEGIN{v=c-s; if(v<m)v=m; printf "%.2f", v}')
-    apply "$v"
+    v=$(awk -v c="$("${p}_current")" -v s="$STEP" -v m="$MIN" 'BEGIN{v=c-s; if(v<m)v=m; printf "%.2f", v}')
+    "${p}_apply" "$v"
     ;;
   less)
-    v=$(awk -v c="$(current)" -v s="$STEP" 'BEGIN{v=c+s; if(v>1)v=1; printf "%.2f", v}')
-    if awk -v v="$v" 'BEGIN{exit !(v>=0.99)}'; then restore; else apply "$v"; fi
+    v=$(awk -v c="$("${p}_current")" -v s="$STEP" 'BEGIN{v=c+s; if(v>1)v=1; printf "%.2f", v}')
+    if awk -v v="$v" 'BEGIN{exit !(v>=0.99)}'; then "${p}_restore"; else "${p}_apply" "$v"; fi
     ;;
   reset)
-    restore
+    "${p}_restore"
     ;;
   *)
     echo "usage: window-transparency {toggle|more|less|reset}" >&2

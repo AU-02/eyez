@@ -2,7 +2,7 @@
 
 All controls act on the **active (focused) window**.
 
-## Quick reference
+## Hyprland (Omarchy)
 
 | Key | Where | Action |
 |-----|-------|--------|
@@ -12,8 +12,6 @@ All controls act on the **active (focused) window**.
 | `0` | adjust mode | Reset window to normal opacity |
 | `SUPER+BACKSPACE` | adjust mode | Toggle transparency again |
 | `ESC` / `ENTER` / `BACKSPACE` | adjust mode | Leave adjust mode |
-
-## How it works
 
 1. Press `SUPER+BACKSPACE`.
    - If the window is normal, it becomes transparent at opacity `0.75`.
@@ -25,17 +23,42 @@ All controls act on the **active (focused) window**.
 Adjust mode does not end by itself. While it is active, your other
 `SUPER` shortcuts do not work. Leave adjust mode first.
 
+## bspwm
+
+| Key | Where | Action |
+|-----|-------|--------|
+| `SUPER+BACKSPACE` | anywhere | Toggle transparency |
+| `SUPER+SHIFT+BACKSPACE` | anywhere | Enter adjust mode |
+| `RIGHT` | adjust mode | More transparent |
+| `LEFT` | adjust mode | Less transparent |
+| `0` | adjust mode | Reset window to normal opacity |
+| `BACKSPACE` | adjust mode | Toggle transparency |
+| `ESC` | adjust mode | Leave adjust mode |
+
+Adjust mode is an sxhkd chord chain. It stays active until you press `ESC`.
+
+On bspwm, toggling and entering adjust mode use separate keys. sxhkd cannot
+reliably run a command on a key that also starts a chain.
+
+Transparency on bspwm needs a running compositor that honours
+`_NET_WM_WINDOW_OPACITY`, such as `picom`. Without one, the keys do nothing
+visible.
+
 ## Opacity steps
 
 | Action | Result |
 |--------|--------|
 | Toggle on | opacity `0.75` |
-| `RIGHT` (more transparent) | current opacity − `0.05`, never below `0.30` |
-| `LEFT` (less transparent) | current opacity + `0.05`; at `0.99` or above the window returns to normal |
-| `0` / toggle off | window returns to normal opacity |
+| More transparent | current opacity − `0.05`, never below `0.30` |
+| Less transparent | current opacity + `0.05`; at `0.99` or above the window returns to normal |
+| Reset / toggle off | window returns to normal opacity |
 
-Normal opacity is Omarchy's default: `0.985 0.96` (active/inactive) for most
-windows and `1.0 0.985` for windows tagged as browsers.
+"Normal" depends on the setup:
+
+- **Hyprland:** Omarchy's default, `0.985 0.96` (active/inactive) for most
+  windows and `1.0 0.985` for windows tagged as browsers.
+- **bspwm:** eyez removes its opacity setting, so the window goes back to
+  whatever your compositor normally shows.
 
 Each window keeps its own setting. Changing one window does not affect others.
 
@@ -51,6 +74,10 @@ window-transparency less     # step less transparent
 window-transparency reset    # back to normal
 ```
 
+The script picks its backend automatically: Hyprland when running under
+Hyprland, X11 otherwise. Force one with `EYEZ_BACKEND=hyprland` or
+`EYEZ_BACKEND=x11`.
+
 ## Changing the values
 
 Edit the variables at the top of `bin/window-transparency`:
@@ -65,13 +92,10 @@ The change takes effect on the next key press. No reload is needed.
 
 ## Changing the keys
 
-Edit `hypr/eyez.lua`, then run:
+**Hyprland:** edit `hypr/eyez.lua`, then run `hyprctl reload`. The main
+binding is the `o.bind("SUPER + BACKSPACE", ...)` line. The adjust-mode keys
+are inside `hl.define_submap("transparency", ...)`.
 
-```bash
-hyprctl reload
-```
-
-The main binding is the `o.bind("SUPER + BACKSPACE", ...)` line. The
-adjust-mode keys are inside `hl.define_submap("transparency", ...)`.
+**bspwm:** edit `bspwm/eyez.sxhkdrc`, then run `pkill -USR1 -f eyez.sxhkdrc`.
 
 If a key stops working, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
