@@ -1,6 +1,6 @@
 <div align="center">
 
-# 👁️ eyez
+# eyez O_O
 
 **Stronger per-window transparency for Hyprland on Omarchy and for bspwm.**
 
@@ -12,13 +12,13 @@ Works on Chrome, Firefox and video apps too.
 ![bspwm](https://img.shields.io/badge/bspwm-333333?style=flat-square&logo=x.org&logoColor=white)
 ![Bash](https://img.shields.io/badge/Bash-4EAA25?style=flat-square&logo=gnubash&logoColor=white)
 
-[Quick start](#-quick-start) · [Controls](#-controls) · [Customize](#-customize) · [Troubleshooting](TROUBLESHOOTING.md)
+[Quick start](#d-quick-start) · [Controls](#-controls) · [Customize](#o_o-customize) · [Troubleshooting](TROUBLESHOOTING.md)
 
 </div>
 
 ---
 
-## ✨ Features
+## \o/ Features
 
 - **One key:** `SUPER+BACKSPACE` toggles transparency on the focused window.
 - **Fine control:** adjust in steps of `0.05`, from fully opaque down to `0.30`.
@@ -26,7 +26,7 @@ Works on Chrome, Firefox and video apps too.
 - **Per window:** each window keeps its own setting.
 - **Auto-detect:** one installer for Hyprland and bspwm. Uninstall in one command.
 
-## 🖥️ Supported setups
+## [o_o] Supported setups
 
 | Setup | Needs |
 |-------|-------|
@@ -36,7 +36,7 @@ Works on Chrome, Firefox and video apps too.
 Plain Hyprland outside Omarchy, GNOME, KDE and other Wayland desktops are not
 supported yet.
 
-## 🚀 Quick start
+## :D Quick start
 
 ```bash
 git clone https://github.com/AU-02/eyez.git ~/Projects/eyez
@@ -61,7 +61,7 @@ What the installer does:
 
 Existing files are backed up as `*.bak.<timestamp>` before they are replaced.
 
-## 🎮 Controls
+## <-> Controls
 
 ### Hyprland (Omarchy)
 
@@ -89,7 +89,7 @@ Press `SUPER+BACKSPACE` to toggle transparency. This also enters **adjust mode**
 In adjust mode: `RIGHT` more transparent, `LEFT` less transparent, `0` reset,
 `BACKSPACE` toggle, `ESC` leave.
 
-### Command line
+### >_ Command line
 
 Both setups call the same script. Run it directly or bind it to other keys:
 
@@ -102,7 +102,7 @@ window-transparency reset    # back to normal
 
 Full reference: [CONTROLS.md](CONTROLS.md).
 
-## 🎨 Customize
+## o_O Customize
 
 Edit the values at the top of [`bin/window-transparency`](bin/window-transparency):
 
@@ -118,7 +118,7 @@ symlinks into this repo. After editing the bindings, reload them:
 - Hyprland: `hyprctl reload`
 - bspwm: `pkill -USR1 -f eyez.sxhkdrc`
 
-## 📁 Project layout
+## [=] Project layout
 
 ```
 eyez/
@@ -130,7 +130,7 @@ eyez/
 └── TROUBLESHOOTING.md        # fixes when something breaks
 ```
 
-## 🗑️ Uninstall
+## :'( Uninstall
 
 ```bash
 ./install.sh uninstall
@@ -143,6 +143,6 @@ and the default `SUPER+BACKSPACE` toggle comes back.
 > Reset any transparent windows first (`0` in adjust mode). After uninstall the
 > `window-transparency` command is gone, so leftover windows may stay transparent until you close them.
 
-## 🛠️ Troubleshooting
+## x_x Troubleshooting
 
 Something not working? See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
